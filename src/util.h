@@ -2,6 +2,7 @@
 #define NODEHID_UTIL_H__
 
 #define NAPI_VERSION 4
+#define NODE_API_SWALLOW_UNTHROWABLE_EXCEPTIONS
 #include <napi.h>
 
 #include <queue>
