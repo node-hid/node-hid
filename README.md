@@ -491,6 +491,11 @@ Notes:
 - `report_id` - HID input report id to get, an integer from 0 to 255
 - `report_length` - length of report, an integer from 1 to 65535 (16383 on Linux hidraw), including the Report ID byte
 
+### `device.getReportDescriptor()`
+
+- Returns a Promise containing a Buffer of the raw HID report descriptor
+- exactly mirrors `hid_get_report_descriptor()` in [`hidapi`](https://github.com/libusb/hidapi)
+
 ### `device.setNonBlocking(no_block)`
 
 - `no_block` - boolean (or `1`/`0`). Set to `true` (or `1`) to enable non-blocking reads
@@ -580,6 +585,11 @@ Notes:
 
 - `report_id` - HID input report id to get, an integer from 0 to 255
 - `report_length` - length of report, an integer from 1 to 65535 (16383 on Linux hidraw), including the Report ID byte
+
+### `device.getReportDescriptor()`
+
+- Returns a Buffer of the raw HID report descriptor
+- exactly mirrors `hid_get_report_descriptor()` in [`hidapi`](https://github.com/libusb/hidapi)
 
 ### `device.setNonBlocking(no_block)`
 

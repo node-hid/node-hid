@@ -32,4 +32,5 @@ private:
     Napi::Value readSync(const Napi::CallbackInfo &info);
     Napi::Value readTimeout(const Napi::CallbackInfo &info);
     Napi::Value getDeviceInfo(const Napi::CallbackInfo &info);
+    Napi::Value getReportDescriptor(const Napi::CallbackInfo &info);
 };

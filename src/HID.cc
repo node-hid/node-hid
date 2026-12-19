@@ -545,6 +545,27 @@ Napi::Value HID::getDeviceInfo(const Napi::CallbackInfo &info)
   return generateDeviceInfo(env, dev);
 }
 
+Napi::Value HID::getReportDescriptor(const Napi::CallbackInfo &info)
+{
+  Napi::Env env = info.Env();
+
+  if (!_hidHandle)
+  {
+    Napi::TypeError::New(env, "Cannot access closed device").ThrowAsJavaScriptException();
+    return env.Null();
+  }
+
+  unsigned char buf[HID_API_MAX_REPORT_DESCRIPTOR_SIZE];
+  int returnedLength = hid_get_report_descriptor(_hidHandle, buf, sizeof buf);
+  if (returnedLength < 0)
+  {
+    Napi::TypeError::New(env, appendLastHidError(_hidHandle, "Unable to get report descriptor")).ThrowAsJavaScriptException();
+    return env.Null();
+  }
+
+  return Napi::Buffer<unsigned char>::Copy(env, buf, returnedLength);
+}
+
 Napi::Value HID::Initialize(Napi::Env &env)
 {
 
@@ -560,6 +581,7 @@ Napi::Value HID::Initialize(Napi::Env &env)
                                                     InstanceMethod("readSync", &HID::readSync, napi_enumerable),
                                                     InstanceMethod("readTimeout", &HID::readTimeout, napi_enumerable),
                                                     InstanceMethod("getDeviceInfo", &HID::getDeviceInfo, napi_enumerable),
+                                                    InstanceMethod("getReportDescriptor", &HID::getReportDescriptor, napi_enumerable),
                                                 });
 
   return ctor;

@@ -834,6 +834,53 @@ Napi::Value HIDAsync::getDeviceInfo(const Napi::CallbackInfo &info)
   return (new GetDeviceInfoWorker(env, _hidHandle))->QueueAndRun();
 }
 
+class GetReportDescriptorWorker : public PromiseAsyncWorker<std::shared_ptr<DeviceContext>>
+{
+public:
+  GetReportDescriptorWorker(
+      Napi::Env &env,
+      std::shared_ptr<DeviceContext> hid)
+      : PromiseAsyncWorker(env, hid) {}
+
+  void Execute() override
+  {
+    if (context->hid)
+    {
+      returnedLength = hid_get_report_descriptor(context->hid, buffer, sizeof buffer);
+      if (returnedLength < 0)
+      {
+        SetError(appendLastHidError(context->hid, "Unable to get report descriptor"));
+      }
+    }
+    else
+    {
+      SetError("device has been closed");
+    }
+  }
+
+  Napi::Value GetPromiseResult(const Napi::Env &env) override
+  {
+    return Napi::Buffer<unsigned char>::Copy(env, buffer, returnedLength);
+  }
+
+private:
+  unsigned char buffer[HID_API_MAX_REPORT_DESCRIPTOR_SIZE];
+  int returnedLength = 0;
+};
+
+Napi::Value HIDAsync::getReportDescriptor(const Napi::CallbackInfo &info)
+{
+  Napi::Env env = info.Env();
+
+  if (!_hidHandle || _hidHandle->is_closed)
+  {
+    Napi::TypeError::New(env, "device has been closed").ThrowAsJavaScriptException();
+    return env.Null();
+  }
+
+  return (new GetReportDescriptorWorker(env, _hidHandle))->QueueAndRun();
+}
+
 Napi::Function HIDAsync::Initialize(Napi::Env &env)
 {
   Napi::Function ctor = DefineClass(env, "HIDAsync", {
@@ -847,6 +894,7 @@ Napi::Function HIDAsync::Initialize(Napi::Env &env)
                                                          InstanceMethod("setNonBlocking", &HIDAsync::setNonBlocking, napi_enumerable),
                                                          InstanceMethod("read", &HIDAsync::read, napi_enumerable),
                                                          InstanceMethod("getDeviceInfo", &HIDAsync::getDeviceInfo, napi_enumerable),
+                                                         InstanceMethod("getReportDescriptor", &HIDAsync::getReportDescriptor, napi_enumerable),
                                                      });
 
   return ctor;

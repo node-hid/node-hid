@@ -94,6 +94,21 @@ describe("blink(1) core behaviour", { skip: env.skipReason }, () => {
                 assert.strictEqual(info.serialNumber, device.serial);
             }
         });
+        it("getReportDescriptor returns the descriptor (sync + async)", async () => {
+            const sdev = new HID.HID(device.path);
+            const sdesc = sdev.getReportDescriptor();
+            sdev.close();
+
+            const adev = await HID.HIDAsync.open(device.path);
+            const adesc = await adev.getReportDescriptor();
+            await adev.close();
+
+            assert.ok(Buffer.isBuffer(sdesc));
+            assert.ok(Buffer.isBuffer(adesc));
+            assert.ok(sdesc.length > 0);
+            assert.deepStrictEqual(sdesc, adesc);
+            if (device.fake) assert.deepStrictEqual(adesc, blink1.REPORT_DESCRIPTOR);
+        });
     });
 
     describe("feature reports (sync)", () => {
@@ -299,6 +314,7 @@ describe("blink(1) core behaviour", { skip: env.skipReason }, () => {
             assert.throws(() => dev.write([1, 0]), /closed device/);
             assert.throws(() => dev.readTimeout(10), /closed device/);
             assert.throws(() => dev.getDeviceInfo(), /closed device/);
+            assert.throws(() => dev.getReportDescriptor(), /closed device/);
             assert.throws(() => dev.setNonBlocking(1), /closed device/);
         });
 
@@ -312,6 +328,7 @@ describe("blink(1) core behaviour", { skip: env.skipReason }, () => {
             await assert.rejects(dev.write([1, 0]), /device has been closed/);
             await assert.rejects(dev.read(10), /device has been closed/);
             await assert.rejects(dev.getDeviceInfo(), /device has been closed/);
+            await assert.rejects(dev.getReportDescriptor(), /device has been closed/);
             await assert.rejects(dev.setNonBlocking(1), /device has been closed/);
             await assert.rejects(dev.close(), /device is already closed/);
         });

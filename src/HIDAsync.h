@@ -28,4 +28,5 @@ private:
     Napi::Value sendFeatureReport(const Napi::CallbackInfo &info);
     Napi::Value read(const Napi::CallbackInfo &info);
     Napi::Value getDeviceInfo(const Napi::CallbackInfo &info);
+    Napi::Value getReportDescriptor(const Napi::CallbackInfo &info);
 };

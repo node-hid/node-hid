@@ -35,6 +35,7 @@ export class HID extends EventEmitter {
     write(values: number[] | Buffer): number
     setNonBlocking(no_block: boolean | 0 | 1): void
     getDeviceInfo(): Device
+    getReportDescriptor(): Buffer
 }
 
 export function devices(vid: number, pid: number): Device[]
@@ -59,6 +60,7 @@ export class HIDAsync extends EventEmitter {
     write(values: number[] | Buffer): Promise<number>
     setNonBlocking(no_block: boolean | 0 | 1): Promise<void>
     getDeviceInfo(): Promise<Device>
+    getReportDescriptor(): Promise<Buffer>
 }
 
 export function setDriverType(type: 'hidraw' | 'libusb'): void
