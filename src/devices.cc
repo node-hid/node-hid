@@ -86,6 +86,7 @@ Napi::Value devices(const Napi::CallbackInfo &info)
     hid_device_info *devs;
     {
         std::unique_lock<std::mutex> lock(appCtx->enumerateLock);
+        Utf8LocaleScope localeScope;
         devs = hid_enumerate(vendorId, productId);
     }
     return generateDevicesResultAndFree(env, devs);
@@ -113,6 +114,7 @@ public:
     void Execute() override
     {
         std::unique_lock<std::mutex> lock(context->appCtx->enumerateLock);
+        Utf8LocaleScope localeScope;
         devs = hid_enumerate(vendorId, productId);
     }
 

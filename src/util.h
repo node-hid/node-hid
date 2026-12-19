@@ -12,6 +12,10 @@
 
 #include <hidapi.h>
 
+#if defined(__linux__)
+#include <locale.h>
+#endif
+
 #define READ_BUFF_MAXSIZE 2048
 #define FEATURE_REPORT_MAXSIZE 65535
 
@@ -50,6 +54,25 @@ std::string parseFeatureReportLength(const Napi::Value &val, int *length);
  * Application-wide shared state.
  * This is referenced by the main thread and every worker_thread where node-hid has been loaded and not yet unloaded.
  */
+/**
+ * Switch the current thread to a UTF-8 LC_CTYPE for its lifetime, so that hidapi's
+ * hidraw backend can convert non-ascii device strings.
+ */
+class Utf8LocaleScope
+{
+public:
+    Utf8LocaleScope();
+    ~Utf8LocaleScope();
+
+    Utf8LocaleScope(const Utf8LocaleScope &) = delete;
+    Utf8LocaleScope &operator=(const Utf8LocaleScope &) = delete;
+
+#if defined(__linux__)
+private:
+    locale_t previous = (locale_t)0;
+#endif
+};
+
 class ApplicationContext
 {
 public:
