@@ -406,6 +406,8 @@ public:
   {
     if (context->hid)
     {
+      std::unique_lock<std::timed_mutex> readLock(context->readLock);
+
       buffer = new unsigned char[READ_BUFF_MAXSIZE];
       // This is wordy, but necessary to get the correct non-blocking behaviour
       if (_timeout == -1)
@@ -483,17 +485,9 @@ public:
       uint8_t reportId,
       int bufSize)
       : PromiseAsyncWorker(env, hid),
-        bufferLength(bufSize)
+        buffer(bufSize)
   {
-    buffer = new unsigned char[bufSize];
     buffer[0] = reportId;
-  }
-  ~GetFeatureReportWorker()
-  {
-    if (buffer)
-    {
-      delete[] buffer;
-    }
   }
 
   // This code will be executed on the worker thread. Note: Napi types cannot be used
@@ -501,10 +495,14 @@ public:
   {
     if (context->hid)
     {
-      bufferLength = hid_get_feature_report(context->hid, buffer, bufferLength);
-      if (bufferLength < 0)
+      returnedLength = hid_get_feature_report(context->hid, buffer.data(), buffer.size());
+      if (returnedLength < 0)
       {
         SetError(appendLastHidError(context->hid, "could not get feature report from device"));
+      }
+      else if ((size_t)returnedLength > buffer.size())
+      {
+        returnedLength = (int)buffer.size();
       }
     }
     else
@@ -515,14 +513,12 @@ public:
 
   Napi::Value GetPromiseResult(const Napi::Env &env) override
   {
-    auto result = Napi::Buffer<unsigned char>::Copy(env, buffer, bufferLength);
-
-    return result;
+    return Napi::Buffer<unsigned char>::Copy(env, buffer.data(), returnedLength);
   }
 
 private:
-  unsigned char *buffer;
-  int bufferLength;
+  std::vector<unsigned char> buffer;
+  int returnedLength = 0;
 };
 
 Napi::Value HIDAsync::getFeatureReport(const Napi::CallbackInfo &info)
@@ -542,10 +538,11 @@ Napi::Value HIDAsync::getFeatureReport(const Napi::CallbackInfo &info)
   }
 
   const uint8_t reportId = info[0].As<Napi::Number>().Uint32Value();
-  const int bufSize = info[1].As<Napi::Number>().Uint32Value();
-  if (bufSize <= 0)
+  int bufSize = 0;
+  std::string lengthError = parseFeatureReportLength(info[1], &bufSize);
+  if (!lengthError.empty())
   {
-    Napi::TypeError::New(env, "Length parameter cannot be zero in getFeatureReport").ThrowAsJavaScriptException();
+    Napi::TypeError::New(env, lengthError).ThrowAsJavaScriptException();
     return env.Null();
   }
 
@@ -629,7 +626,7 @@ public:
       std::shared_ptr<DeviceContext> hid,
       std::vector<unsigned char> srcBuffer)
       : PromiseAsyncWorker(env, hid),
-        srcBuffer(srcBuffer) {}
+        srcBuffer(std::move(srcBuffer)) {}
 
   // This code will be executed on the worker thread. Note: Napi types cannot be used
   void Execute() override
@@ -662,12 +659,6 @@ Napi::Value HIDAsync::sendFeatureReport(const Napi::CallbackInfo &info)
 {
   Napi::Env env = info.Env();
 
-  if (!_hidHandle || _hidHandle->is_closed)
-  {
-    Napi::TypeError::New(env, "device has been closed").ThrowAsJavaScriptException();
-    return env.Null();
-  }
-
   if (info.Length() != 1)
   {
     Napi::TypeError::New(env, "need report (including id in first byte) only in sendFeatureReportAsync").ThrowAsJavaScriptException();
@@ -682,7 +673,13 @@ Napi::Value HIDAsync::sendFeatureReport(const Napi::CallbackInfo &info)
     return env.Null();
   }
 
-  return (new SendFeatureReportWorker(env, _hidHandle, message))->QueueAndRun();
+  if (!_hidHandle || _hidHandle->is_closed)
+  {
+    Napi::TypeError::New(env, "device has been closed").ThrowAsJavaScriptException();
+    return env.Null();
+  }
+
+  return (new SendFeatureReportWorker(env, _hidHandle, std::move(message)))->QueueAndRun();
 }
 
 Napi::Value HIDAsync::close(const Napi::CallbackInfo &info)
@@ -787,7 +784,7 @@ public:
       std::shared_ptr<DeviceContext> hid,
       std::vector<unsigned char> srcBuffer)
       : PromiseAsyncWorker(env, hid),
-        srcBuffer(srcBuffer) {}
+        srcBuffer(std::move(srcBuffer)) {}
 
   // This code will be executed on the worker thread. Note: Napi types cannot be used
   void Execute() override
@@ -820,12 +817,6 @@ Napi::Value HIDAsync::write(const Napi::CallbackInfo &info)
 {
   Napi::Env env = info.Env();
 
-  if (!_hidHandle || _hidHandle->is_closed)
-  {
-    Napi::TypeError::New(env, "device has been closed").ThrowAsJavaScriptException();
-    return env.Null();
-  }
-
   if (info.Length() != 1)
   {
     Napi::TypeError::New(env, "HID write requires one argument").ThrowAsJavaScriptException();
@@ -837,6 +828,12 @@ Napi::Value HIDAsync::write(const Napi::CallbackInfo &info)
   if (copyError != "")
   {
     Napi::TypeError::New(env, copyError).ThrowAsJavaScriptException();
+    return env.Null();
+  }
+
+  if (!_hidHandle || _hidHandle->is_closed)
+  {
+    Napi::TypeError::New(env, "device has been closed").ThrowAsJavaScriptException();
     return env.Null();
   }
 

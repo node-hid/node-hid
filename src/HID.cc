@@ -290,6 +290,12 @@ Napi::Value HID::readSync(const Napi::CallbackInfo &info)
     return env.Null();
   }
 
+  if (_readRunning)
+  {
+    Napi::TypeError::New(env, "Cannot use readSync while read is running").ThrowAsJavaScriptException();
+    return env.Null();
+  }
+
   unsigned char buff_read[READ_BUFF_MAXSIZE];
   int returnedLength = hid_read(_hidHandle, buff_read, sizeof buff_read);
   if (returnedLength == -1)
@@ -319,6 +325,12 @@ Napi::Value HID::readTimeout(const Napi::CallbackInfo &info)
   if (!_hidHandle)
   {
     Napi::TypeError::New(env, "Cannot access closed device").ThrowAsJavaScriptException();
+    return env.Null();
+  }
+
+  if (_readRunning)
+  {
+    Napi::TypeError::New(env, "Cannot use readTimeout while read is running").ThrowAsJavaScriptException();
     return env.Null();
   }
 
@@ -356,10 +368,11 @@ Napi::Value HID::getFeatureReport(const Napi::CallbackInfo &info)
   }
 
   const uint8_t reportId = info[0].As<Napi::Number>().Uint32Value();
-  const int bufSize = info[1].As<Napi::Number>().Uint32Value();
-  if (bufSize <= 0)
+  int bufSize = 0;
+  std::string lengthError = parseFeatureReportLength(info[1], &bufSize);
+  if (!lengthError.empty())
   {
-    Napi::TypeError::New(env, "Length parameter must be greater than zero in getFeatureReport").ThrowAsJavaScriptException();
+    Napi::TypeError::New(env, lengthError).ThrowAsJavaScriptException();
     return env.Null();
   }
 
@@ -371,6 +384,10 @@ Napi::Value HID::getFeatureReport(const Napi::CallbackInfo &info)
   {
     Napi::TypeError::New(env, appendLastHidError(_hidHandle, "could not get feature report from device")).ThrowAsJavaScriptException();
     return env.Null();
+  }
+  if (returnedLength > bufSize)
+  {
+    returnedLength = bufSize;
   }
 
   Napi::Array retval = Napi::Array::New(env, returnedLength);
@@ -442,17 +459,17 @@ Napi::Value HID::sendFeatureReport(const Napi::CallbackInfo &info)
     return env.Null();
   }
 
-  if (!_hidHandle)
-  {
-    Napi::TypeError::New(env, "Cannot access closed device").ThrowAsJavaScriptException();
-    return env.Null();
-  }
-
   std::vector<unsigned char> message;
   std::string copyError = copyArrayOrBufferIntoVector(info[0], message);
   if (copyError != "")
   {
     Napi::TypeError::New(env, copyError).ThrowAsJavaScriptException();
+    return env.Null();
+  }
+
+  if (!_hidHandle)
+  {
+    Napi::TypeError::New(env, "Cannot access closed device").ThrowAsJavaScriptException();
     return env.Null();
   }
 

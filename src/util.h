@@ -2,15 +2,18 @@
 #define NODEHID_UTIL_H__
 
 #define NAPI_VERSION 4
+#define NODE_API_SWALLOW_UNTHROWABLE_EXCEPTIONS
 #include <napi.h>
 
 #include <queue>
+#include <mutex>
 #include <vector>
 #include <memory>
 
 #include <hidapi.h>
 
 #define READ_BUFF_MAXSIZE 2048
+#define FEATURE_REPORT_MAXSIZE 65535
 
 std::wstring u16_to_wide(const std::u16string &in);
 std::u16string wide_to_u16(const std::wstring &in);
@@ -38,6 +41,12 @@ std::string appendLastHidReadError(hid_device *hid, std::string message);
 std::string copyArrayOrBufferIntoVector(const Napi::Value &val, std::vector<unsigned char> &message);
 
 std::string parseInputReportParameters(const Napi::CallbackInfo &info, uint8_t &reportId, size_t &bufSize);
+
+/**
+ * Validate the length argument of getFeatureReport.
+ * Returns a non-empty string upon failure
+ */
+std::string parseFeatureReportLength(const Napi::Value &val, int *length);
 
 /**
  * Application-wide shared state.
@@ -136,6 +145,8 @@ public:
     hid_device *hid;
 
     bool is_closed = false;
+
+    std::timed_mutex readLock;
 
 private:
     // Hold a reference to the ApplicationContext,
