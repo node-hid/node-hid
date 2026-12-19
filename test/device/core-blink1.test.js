@@ -196,6 +196,10 @@ describe("blink(1) core behaviour", { skip: env.skipReason }, () => {
         it("methods reject bad arguments", () => {
             assert.throws(() => dev.getFeatureReport(blink1.REPORT_ID), /need report ID and length/);
             assert.throws(() => dev.getFeatureReport("1", 9), /need report ID and length/);
+            assert.throws(() => dev.getFeatureReport(256, 9), /Report ID must be an integer between 0 and 255/);
+            assert.throws(() => dev.getFeatureReport(1.5, 9), /Report ID must be an integer between 0 and 255/);
+            assert.throws(() => dev.getFeatureReport(blink1.REPORT_ID, 9.5), /Length parameter/);
+            assert.throws(() => dev.getInputReport(blink1.REPORT_ID), /need report ID and length/);
             assert.throws(() => dev.sendFeatureReport(), /need report/);
             assert.throws(() => dev.write(), /HID write requires one argument/);
             assert.throws(() => dev.setNonBlocking(), /Expecting a 1 to enable/);
@@ -261,6 +265,9 @@ describe("blink(1) core behaviour", { skip: env.skipReason }, () => {
 
         it("methods reject bad arguments", async () => {
             await assert.rejects(dev.getFeatureReport(blink1.REPORT_ID), /need report ID and length/);
+            await assert.rejects(dev.getFeatureReport(256, 9), /Report ID must be an integer between 0 and 255/);
+            await assert.rejects(dev.getFeatureReport(blink1.REPORT_ID, 9.5), /Length parameter/);
+            await assert.rejects(dev.getInputReport(blink1.REPORT_ID), /need report ID and length/);
             await assert.rejects(dev.sendFeatureReport(), /need report/);
             await assert.rejects(dev.sendFeatureReport("nope"), /unexpected data to send/);
             await assert.rejects(dev.write(), /HID write requires one argument/);
@@ -287,6 +294,7 @@ describe("blink(1) core behaviour", { skip: env.skipReason }, () => {
             assert.throws(() => dev._raw.read(() => {}), /closed device/);
             assert.throws(() => dev._raw.readSync(), /closed device/);
             assert.throws(() => dev.getFeatureReport(1, 9), /closed device/);
+            assert.throws(() => dev.getInputReport(1, 9), /closed device/);
             assert.throws(() => dev.sendFeatureReport(blink1.command("v")), /closed device/);
             assert.throws(() => dev.write([1, 0]), /closed device/);
             assert.throws(() => dev.readTimeout(10), /closed device/);
@@ -299,6 +307,7 @@ describe("blink(1) core behaviour", { skip: env.skipReason }, () => {
             await dev.close();
 
             await assert.rejects(dev.getFeatureReport(1, 9), /device has been closed/);
+            await assert.rejects(dev.getInputReport(1, 9), /device has been closed/);
             await assert.rejects(dev.sendFeatureReport(blink1.command("v")), /device has been closed/);
             await assert.rejects(dev.write([1, 0]), /device has been closed/);
             await assert.rejects(dev.read(10), /device has been closed/);

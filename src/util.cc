@@ -1,6 +1,7 @@
 #include <sstream>
 #include <algorithm>
 #include <cwchar>
+#include <cmath>
 
 #include "util.h"
 
@@ -225,16 +226,38 @@ std::string copyArrayOrBufferIntoVector(const Napi::Value &val, std::vector<unsi
     }
 }
 
-std::string parseFeatureReportLength(const Napi::Value &val, int *length)
+std::string parseGetReportParameters(const Napi::CallbackInfo &info, const std::string &method, uint8_t *reportId, int *length)
 {
-    int64_t value = val.As<Napi::Number>().Int64Value();
-    if (value <= 0 || value > FEATURE_REPORT_MAXSIZE)
+    if (info.Length() != 2 || !info[0].IsNumber() || !info[1].IsNumber())
     {
-        return "Length parameter must be between 1 and " + std::to_string(FEATURE_REPORT_MAXSIZE) + " in getFeatureReport";
+        return "need report ID and length parameters in " + method;
     }
 
+    const double id = info[0].As<Napi::Number>().DoubleValue();
+    if (!std::isfinite(id) || std::floor(id) != id || id < 0 || id > 255)
+    {
+        return "Report ID must be an integer between 0 and 255 in " + method;
+    }
+
+    const double value = info[1].As<Napi::Number>().DoubleValue();
+    if (!std::isfinite(value) || std::floor(value) != value || value < 1 || value > GET_REPORT_MAXSIZE)
+    {
+        return "Length parameter must be an integer between 1 and " + std::to_string(GET_REPORT_MAXSIZE) + " in " + method;
+    }
+
+    *reportId = (uint8_t)id;
     *length = (int)value;
     return "";
+}
+
+int getReport(hid_device *hid, GetReportFn fn, std::vector<unsigned char> &buffer)
+{
+    int returnedLength = fn(hid, buffer.data(), buffer.size());
+    if (returnedLength > (int)buffer.size())
+    {
+        returnedLength = (int)buffer.size();
+    }
+    return returnedLength;
 }
 
 DeviceContext::~DeviceContext()

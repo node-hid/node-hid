@@ -351,13 +351,16 @@ Napi::Value HID::readTimeout(const Napi::CallbackInfo &info)
   return retval;
 }
 
-Napi::Value HID::getFeatureReport(const Napi::CallbackInfo &info)
+Napi::Value HID::getReport(const Napi::CallbackInfo &info, GetReportFn fn, const std::string &method, const std::string &errorMessage)
 {
   Napi::Env env = info.Env();
 
-  if (info.Length() != 2 || !info[0].IsNumber() || !info[1].IsNumber())
+  uint8_t reportId = 0;
+  int bufSize = 0;
+  std::string parameterError = parseGetReportParameters(info, method, &reportId, &bufSize);
+  if (!parameterError.empty())
   {
-    Napi::TypeError::New(env, "need report ID and length parameters in getFeatureReport").ThrowAsJavaScriptException();
+    Napi::TypeError::New(env, parameterError).ThrowAsJavaScriptException();
     return env.Null();
   }
 
@@ -367,27 +370,14 @@ Napi::Value HID::getFeatureReport(const Napi::CallbackInfo &info)
     return env.Null();
   }
 
-  const uint8_t reportId = info[0].As<Napi::Number>().Uint32Value();
-  int bufSize = 0;
-  std::string lengthError = parseFeatureReportLength(info[1], &bufSize);
-  if (!lengthError.empty())
-  {
-    Napi::TypeError::New(env, lengthError).ThrowAsJavaScriptException();
-    return env.Null();
-  }
-
   std::vector<unsigned char> buf(bufSize);
   buf[0] = reportId;
 
-  int returnedLength = hid_get_feature_report(_hidHandle, buf.data(), bufSize);
-  if (returnedLength == -1)
+  int returnedLength = ::getReport(_hidHandle, fn, buf);
+  if (returnedLength < 0)
   {
-    Napi::TypeError::New(env, appendLastHidError(_hidHandle, "could not get feature report from device")).ThrowAsJavaScriptException();
+    Napi::TypeError::New(env, appendLastHidError(_hidHandle, errorMessage)).ThrowAsJavaScriptException();
     return env.Null();
-  }
-  if (returnedLength > bufSize)
-  {
-    returnedLength = bufSize;
   }
 
   Napi::Array retval = Napi::Array::New(env, returnedLength);
@@ -396,6 +386,16 @@ Napi::Value HID::getFeatureReport(const Napi::CallbackInfo &info)
     retval.Set(i, Napi::Number::New(env, buf[i]));
   }
   return retval;
+}
+
+Napi::Value HID::getFeatureReport(const Napi::CallbackInfo &info)
+{
+  return getReport(info, hid_get_feature_report, "getFeatureReport", "could not get feature report from device");
+}
+
+Napi::Value HID::getInputReport(const Napi::CallbackInfo &info)
+{
+  return getReport(info, hid_get_input_report, "getInputReport", "could not get input report from device");
 }
 
 Napi::Value HID::sendFeatureReport(const Napi::CallbackInfo &info)
@@ -554,6 +554,7 @@ Napi::Value HID::Initialize(Napi::Env &env)
                                                     InstanceMethod("readInterrupt", &HID::readInterrupt),
                                                     InstanceMethod("write", &HID::write, napi_enumerable),
                                                     InstanceMethod("getFeatureReport", &HID::getFeatureReport, napi_enumerable),
+                                                    InstanceMethod("getInputReport", &HID::getInputReport, napi_enumerable),
                                                     InstanceMethod("sendFeatureReport", &HID::sendFeatureReport, napi_enumerable),
                                                     InstanceMethod("setNonBlocking", &HID::setNonBlocking, napi_enumerable),
                                                     InstanceMethod("readSync", &HID::readSync, napi_enumerable),

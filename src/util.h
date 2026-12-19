@@ -17,7 +17,13 @@
 #endif
 
 #define READ_BUFF_MAXSIZE 2048
-#define FEATURE_REPORT_MAXSIZE 65535
+#ifdef NODE_HID_HIDRAW
+#define GET_REPORT_MAXSIZE 16383
+#else
+#define GET_REPORT_MAXSIZE 65535
+#endif
+
+typedef int(HID_API_CALL *GetReportFn)(hid_device *dev, unsigned char *data, size_t length);
 
 std::wstring u16_to_wide(const std::u16string &in);
 std::u16string wide_to_u16(const std::wstring &in);
@@ -45,10 +51,16 @@ std::string appendLastHidReadError(hid_device *hid, std::string message);
 std::string copyArrayOrBufferIntoVector(const Napi::Value &val, std::vector<unsigned char> &message);
 
 /**
- * Validate the length argument of getFeatureReport.
+ * Validate the report ID and length arguments of getFeatureReport/getInputReport.
  * Returns a non-empty string upon failure
  */
-std::string parseFeatureReportLength(const Napi::Value &val, int *length);
+std::string parseGetReportParameters(const Napi::CallbackInfo &info, const std::string &method, uint8_t *reportId, int *length);
+
+/**
+ * Call a hidapi get report function. The buffer must already be sized, with the report ID in the first byte.
+ * Returns the number of bytes received (never more than the buffer size), or -1 on failure
+ */
+int getReport(hid_device *hid, GetReportFn fn, std::vector<unsigned char> &buffer);
 
 /**
  * Application-wide shared state.

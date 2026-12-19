@@ -483,8 +483,13 @@ Notes:
 
 ### `device.getFeatureReport(report_id, report_length)`
 
-- `report_id` - HID feature report id to get
-- `report_length` - length of report
+- `report_id` - HID feature report id to get, an integer from 0 to 255
+- `report_length` - length of report, an integer from 1 to 65535 (16383 on Linux hidraw), including the Report ID byte
+
+### `device.getInputReport(report_id, report_length)`
+
+- `report_id` - HID input report id to get, an integer from 0 to 255
+- `report_length` - length of report, an integer from 1 to 65535 (16383 on Linux hidraw), including the Report ID byte
 
 ### `device.setNonBlocking(no_block)`
 
@@ -568,8 +573,13 @@ Notes:
 
 ### `device.getFeatureReport(report_id, report_length)`
 
-- `report_id` - HID feature report id to get
-- `report_length` - length of report
+- `report_id` - HID feature report id to get, an integer from 0 to 255
+- `report_length` - length of report, an integer from 1 to 65535 (16383 on Linux hidraw), including the Report ID byte
+
+### `device.getInputReport(report_id, report_length)`
+
+- `report_id` - HID input report id to get, an integer from 0 to 255
+- `report_length` - length of report, an integer from 1 to 65535 (16383 on Linux hidraw), including the Report ID byte
 
 ### `device.setNonBlocking(no_block)`
 

@@ -25,6 +25,7 @@ const state = {
     ledn: 0,
     lastCommand: null,
     feature1Reply: Buffer.from([blink1.REPORT_ID, 0, 0, 0, 0, 0, 0, 0, 0]),
+    input1Reply: Buffer.from([blink1.REPORT_ID, 0, 0, 0, 0, 0, 0, 0, 0]),
     feature2Reply: (() => {
         const b = Buffer.alloc(blink1.REPORT2_LENGTH + 1);
         b[0] = blink1.REPORT2_ID;
@@ -82,6 +83,10 @@ function handleSetReport(ev) {
 }
 
 function handleGetReport(ev) {
+    if (ev.rtype === ReportType.INPUT && ev.rnum === blink1.REPORT_ID) {
+        device.replyGetReport(ev.id, 0, state.input1Reply);
+        return;
+    }
     if (ev.rtype !== ReportType.FEATURE) {
         device.replyGetReport(ev.id, 22 /* EINVAL */, Buffer.alloc(0));
         return;
@@ -157,6 +162,11 @@ const commands = {
 
     async sendInput(args) {
         device.sendInput(Buffer.from(args.data));
+        return {};
+    },
+
+    async setInputReport(args) {
+        state.input1Reply = Buffer.from(args.data);
         return {};
     },
 

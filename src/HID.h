@@ -25,7 +25,9 @@ private:
     Napi::Value readInterrupt(const Napi::CallbackInfo &info);
     Napi::Value write(const Napi::CallbackInfo &info);
     Napi::Value setNonBlocking(const Napi::CallbackInfo &info);
+    Napi::Value getReport(const Napi::CallbackInfo &info, GetReportFn fn, const std::string &method, const std::string &errorMessage);
     Napi::Value getFeatureReport(const Napi::CallbackInfo &info);
+    Napi::Value getInputReport(const Napi::CallbackInfo &info);
     Napi::Value sendFeatureReport(const Napi::CallbackInfo &info);
     Napi::Value readSync(const Napi::CallbackInfo &info);
     Napi::Value readTimeout(const Napi::CallbackInfo &info);
