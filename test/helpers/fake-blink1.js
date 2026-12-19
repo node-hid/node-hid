@@ -138,6 +138,12 @@ class FakeBlink1 {
         await this._rpc("sendInput", { data });
     }
 
+    async setInputReport(bytes) {
+        let data = [...bytes];
+        if (data.length === blink1.REPORT_LENGTH) data = [blink1.REPORT_ID, ...data];
+        await this._rpc("setInputReport", { data });
+    }
+
     async getState() {
         return this._rpc("getState");
     }
