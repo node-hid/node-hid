@@ -196,6 +196,7 @@ public:
       wserialptr = wserialstr.c_str();
     }
 
+    Utf8LocaleScope localeScope;
     dev = hid_open(vendorId, productId, wserialptr);
     if (!dev)
     {
@@ -790,6 +791,7 @@ public:
   {
     if (context->hid)
     {
+      Utf8LocaleScope localeScope;
       dev = hid_get_device_info(context->hid);
       if (!dev)
       {

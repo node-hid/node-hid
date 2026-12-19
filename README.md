@@ -777,6 +777,46 @@ npm run gypconfigure  # "node-gyp configure" configure makefiles
 npm run gypbuild      # "node-gyp build" build native code
 ```
 
+### Running the tests
+
+There are two test suites, both using the built-in `node:test` runner (node 18+):
+
+| Suite                 | Linux                                    | macOS / Windows                        |
+| --------------------- | ---------------------------------------- | -------------------------------------- |
+| `npm run test:unit`   | Yes                                      | Yes                                    |
+| `npm run test:device` | Yes, against a fake device (see below)   | Only with a real blink(1) plugged in   |
+
+`test:unit` needs no device or special permissions.
+
+Without a fake or real device available, `test:device` skips every suite with an explanation of why.
+(In CI, `CI=true` turns that skip into a failure, so coverage cannot silently disappear.)
+
+#### Linux: fake device
+
+On Linux, `test:device` creates a fake blink(1) through the kernel's `/dev/uhid` interface, and runs the full suite against it.
+By default `/dev/uhid` and the `/dev/hidrawN` nodes it creates are root-only, so install the provided udev rules once to run the tests as yourself:
+
+```
+sudo cp test/60-node-hid-test.rules /etc/udev/rules.d/
+sudo udevadm control --reload-rules
+sudo udevadm trigger --name-match=uhid
+
+npm run build         # make sure the native code is current
+npm run test:device
+```
+
+Alternatively run the suite as root: `sudo env "PATH=$PATH" npm run test:device`.
+
+#### Any OS: real blink(1)
+
+`/dev/uhid` does not exist on macOS or Windows. There, the core behaviour tests can run against a real [blink(1)](https://blink1.thingm.com/) instead (this also works on Linux):
+
+```
+NODE_HID_TEST_REAL_BLINK1=1 npm run test:device
+```
+
+A real blink(1) has no input reports and can't be unplugged on demand, so the suites that need those (reading, unplugging, multiple devices, unicode serials, worker_threads) are skipped in this mode.
+
 ### Building `node-hid` for cross-compiling
 
 When cross-compiling you need to override `node-hid`'s normal behavior

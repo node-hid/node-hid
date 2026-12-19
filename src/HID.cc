@@ -146,6 +146,7 @@ HID::HID(const Napi::CallbackInfo &info)
       // silence unused variable warning
       (void)isNonExclusiveBool;
 #endif
+      Utf8LocaleScope localeScope;
       _hidHandle = hid_open(vendorId, productId, wserialptr);
       if (!_hidHandle)
       {
@@ -530,7 +531,11 @@ Napi::Value HID::getDeviceInfo(const Napi::CallbackInfo &info)
     return env.Null();
   }
 
-  hid_device_info *dev = hid_get_device_info(_hidHandle);
+  hid_device_info *dev;
+  {
+    Utf8LocaleScope localeScope;
+    dev = hid_get_device_info(_hidHandle);
+  }
   if (!dev)
   {
     Napi::TypeError::New(env, appendLastHidError(_hidHandle, "Unable to get device info")).ThrowAsJavaScriptException();

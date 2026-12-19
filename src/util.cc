@@ -26,6 +26,30 @@ ApplicationContext::~ApplicationContext()
     }
 }
 
+#if defined(__linux__)
+static locale_t getUtf8Locale()
+{
+    static locale_t locale = newlocale(LC_CTYPE_MASK, "C.UTF-8", (locale_t)0);
+    return locale;
+}
+
+Utf8LocaleScope::Utf8LocaleScope()
+{
+    locale_t locale = getUtf8Locale();
+    if (locale)
+        previous = uselocale(locale);
+}
+
+Utf8LocaleScope::~Utf8LocaleScope()
+{
+    if (previous)
+        uselocale(previous);
+}
+#else
+Utf8LocaleScope::Utf8LocaleScope() {}
+Utf8LocaleScope::~Utf8LocaleScope() {}
+#endif
+
 std::shared_ptr<ApplicationContext> ApplicationContext::get()
 {
     // Make sure that we don't try to lock the pointer while it is being freed
