@@ -837,6 +837,20 @@ If using `node-hid` with `webpack` or similar bundler, you may need to exclude
   }
 ```
 
+### macOS signing and entitlements
+
+When an Electron app is signed with the hardened runtime (the default for `electron-builder`, and required for notarization), devices can be enumerated with an empty `path`, or fail to open with `cannot open device`.
+Users have reported that adding these entitlements fixes it (see [#321](https://github.com/node-hid/node-hid/issues/321)):
+
+```xml
+<key>com.apple.security.cs.allow-unsigned-executable-memory</key><true/>
+<key>com.apple.security.cs.allow-dyld-environment-variables</key><true/>
+<key>com.apple.security.cs.disable-library-validation</key><true/>
+```
+
+If the app uses the App Sandbox (such as for the Mac App Store), it also needs `com.apple.security.device.usb` (see [#553](https://github.com/node-hid/node-hid/issues/553)).
+[electron-hid-toy](https://github.com/todbot/electron-hid-toy/blob/master/pkg/entitlements.mac.inherit.plist) has a complete example entitlements file.
+
 Examples of `node-hid` in Electron:
 
 - [electron-hid-test](https://github.com/todbot/electron-hid-test) - Simple example of using `node-hid`, should track latest Electron release
