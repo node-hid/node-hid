@@ -51,6 +51,7 @@
   "files": [
     "nodehid.js",
     "nodehid.d.ts",
+    "report-descriptor.js",
     "binding-options.js",
     "hidapi",
     "prebuilds",

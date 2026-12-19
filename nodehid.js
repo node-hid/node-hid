@@ -1,6 +1,7 @@
 
 const EventEmitter = require("events").EventEmitter;
 const util = require("util");
+const { parseReportDescriptor } = require("./report-descriptor");
 
 let driverType = null;
 function setDriverType(type) {
@@ -94,6 +95,10 @@ HID.prototype.read = function read(callback) {
   } else {
     return this._raw.read(callback);
   }
+};
+
+HID.prototype.getCollections = function getCollections() {
+    return parseReportDescriptor(this.getReportDescriptor());
 };
 
 HID.prototype.resume = function resume() {
@@ -191,6 +196,10 @@ class HIDAsync extends EventEmitter {
         this._closed = true;
     }
     
+    async getCollections() {
+        return parseReportDescriptor(await this.getReportDescriptor());
+    }
+
     //Pauses the reader, which stops "data" events from being emitted
     pause() {
         this._raw.readStop();
@@ -243,3 +252,4 @@ exports.devices = showdevices;
 exports.devicesAsync = showdevicesAsync;
 exports.setDriverType = setDriverType;
 exports.getHidapiVersion = getHidapiVersion;
+exports.parseReportDescriptor = parseReportDescriptor;

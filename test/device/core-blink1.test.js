@@ -109,6 +109,22 @@ describe("blink(1) core behaviour", { skip: env.skipReason }, () => {
             assert.deepStrictEqual(sdesc, adesc);
             if (device.fake) assert.deepStrictEqual(adesc, blink1.REPORT_DESCRIPTOR);
         });
+
+        it("getCollections parses the descriptor (sync + async)", async () => {
+            const sdev = new HID.HID(device.path);
+            const scollections = sdev.getCollections();
+            sdev.close();
+
+            const adev = await HID.HIDAsync.open(device.path);
+            const acollections = await adev.getCollections();
+            await adev.close();
+
+            assert.deepStrictEqual(scollections, acollections);
+            const report1 = acollections[0].featureReports.find((r) => r.reportId === blink1.REPORT_ID);
+            assert.ok(report1, "feature report 1 missing");
+            assert.strictEqual(report1.byteLength, blink1.REPORT_LENGTH);
+            if (device.fake) assert.deepStrictEqual(acollections, HID.parseReportDescriptor(blink1.REPORT_DESCRIPTOR));
+        });
     });
 
     describe("feature reports (sync)", () => {
@@ -315,6 +331,7 @@ describe("blink(1) core behaviour", { skip: env.skipReason }, () => {
             assert.throws(() => dev.readTimeout(10), /closed device/);
             assert.throws(() => dev.getDeviceInfo(), /closed device/);
             assert.throws(() => dev.getReportDescriptor(), /closed device/);
+            assert.throws(() => dev.getCollections(), /closed device/);
             assert.throws(() => dev.setNonBlocking(1), /closed device/);
         });
 
@@ -329,6 +346,7 @@ describe("blink(1) core behaviour", { skip: env.skipReason }, () => {
             await assert.rejects(dev.read(10), /device has been closed/);
             await assert.rejects(dev.getDeviceInfo(), /device has been closed/);
             await assert.rejects(dev.getReportDescriptor(), /device has been closed/);
+            await assert.rejects(dev.getCollections(), /device has been closed/);
             await assert.rejects(dev.setNonBlocking(1), /device has been closed/);
             await assert.rejects(dev.close(), /device is already closed/);
         });

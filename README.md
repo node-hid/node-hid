@@ -496,6 +496,14 @@ Notes:
 - Returns a Promise containing a Buffer of the raw HID report descriptor
 - exactly mirrors `hid_get_report_descriptor()` in [`hidapi`](https://github.com/libusb/hidapi)
 
+### `device.getCollections()`
+
+- Returns a Promise containing the parsed report descriptor, as an array of top-level collections
+- The result matches what [WebHID's `device.collections`](https://developer.mozilla.org/en-US/docs/Web/API/HIDDevice/collections) gives in Chrome: each collection has `usagePage`, `usage`, `type`, `children`, and `inputReports`, `outputReports` and `featureReports`, and a report item appears in its own collection and in every parent collection
+- Each report has a `reportId`, its `items`, and a `byteLength`: the length of the whole report, excluding the Report ID byte. When calling `getFeatureReport()` or `getInputReport()`, pass `byteLength + 1` as the `report_length`
+- Each item has the fields of a WebHID `HIDReportItem`. Usages are 32 bit values, with the usage page in the upper 16 bits
+- Differences from Chrome: `byteLength` is added, `strings` is omitted (Chrome leaves it empty), `usages`, `usageMinimum` and `usageMaximum` are always present, and a logical or physical maximum is read as unsigned when its minimum is not negative (so `Logical Maximum (0xFF)` is 255, not -1)
+
 ### `device.setNonBlocking(no_block)`
 
 - `no_block` - boolean (or `1`/`0`). Set to `true` (or `1`) to enable non-blocking reads
@@ -516,6 +524,11 @@ Notes:
 - Linux only
 - Sets underlying HID driver type
 - `type` can be `"hidraw"` or `"libusb"`, defaults to `"hidraw"`
+
+### `HID.parseReportDescriptor(descriptor)`
+
+- `descriptor` - a raw HID report descriptor, as a Buffer, Uint8Array or array of numbers
+- Returns the parsed descriptor, in the same form as `device.getCollections()`
 
 ### `device = new HID.HID(path,options?:{nonExclusive?:boolean})`
 
@@ -590,6 +603,14 @@ Notes:
 
 - Returns a Buffer of the raw HID report descriptor
 - exactly mirrors `hid_get_report_descriptor()` in [`hidapi`](https://github.com/libusb/hidapi)
+
+### `device.getCollections()`
+
+- Returns the parsed report descriptor, as an array of top-level collections
+- The result matches what [WebHID's `device.collections`](https://developer.mozilla.org/en-US/docs/Web/API/HIDDevice/collections) gives in Chrome: each collection has `usagePage`, `usage`, `type`, `children`, and `inputReports`, `outputReports` and `featureReports`, and a report item appears in its own collection and in every parent collection
+- Each report has a `reportId`, its `items`, and a `byteLength`: the length of the whole report, excluding the Report ID byte. When calling `getFeatureReport()` or `getInputReport()`, pass `byteLength + 1` as the `report_length`
+- Each item has the fields of a WebHID `HIDReportItem`. Usages are 32 bit values, with the usage page in the upper 16 bits
+- Differences from Chrome: `byteLength` is added, `strings` is omitted (Chrome leaves it empty), `usages`, `usageMinimum` and `usageMaximum` are always present, and a logical or physical maximum is read as unsigned when its minimum is not negative (so `Logical Maximum (0xFF)` is 255, not -1)
 
 ### `device.setNonBlocking(no_block)`
 

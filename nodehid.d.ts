@@ -36,6 +36,7 @@ export class HID extends EventEmitter {
     setNonBlocking(no_block: boolean | 0 | 1): void
     getDeviceInfo(): Device
     getReportDescriptor(): Buffer
+    getCollections(): HIDCollectionInfo[]
 }
 
 export function devices(vid: number, pid: number): Device[]
@@ -61,7 +62,65 @@ export class HIDAsync extends EventEmitter {
     setNonBlocking(no_block: boolean | 0 | 1): Promise<void>
     getDeviceInfo(): Promise<Device>
     getReportDescriptor(): Promise<Buffer>
+    getCollections(): Promise<HIDCollectionInfo[]>
 }
+
+export type HIDUnitSystem =
+    | 'none'
+    | 'si-linear'
+    | 'si-rotation'
+    | 'english-linear'
+    | 'english-rotation'
+    | 'vendor-defined'
+    | 'reserved'
+
+export interface HIDReportItem {
+    isAbsolute: boolean
+    isArray: boolean
+    isBufferedBytes: boolean
+    isConstant: boolean
+    isLinear: boolean
+    isRange: boolean
+    isVolatile: boolean
+    hasNull: boolean
+    hasPreferredState: boolean
+    wrap: boolean
+    usages: number[]
+    usageMinimum: number
+    usageMaximum: number
+    reportSize: number
+    reportCount: number
+    unitExponent: number
+    unitSystem: HIDUnitSystem
+    unitFactorLengthExponent: number
+    unitFactorMassExponent: number
+    unitFactorTimeExponent: number
+    unitFactorTemperatureExponent: number
+    unitFactorCurrentExponent: number
+    unitFactorLuminousIntensityExponent: number
+    logicalMinimum: number
+    logicalMaximum: number
+    physicalMinimum: number
+    physicalMaximum: number
+}
+
+export interface HIDReportInfo {
+    reportId: number
+    byteLength: number
+    items: HIDReportItem[]
+}
+
+export interface HIDCollectionInfo {
+    usagePage: number
+    usage: number
+    type: number
+    children: HIDCollectionInfo[]
+    inputReports: HIDReportInfo[]
+    outputReports: HIDReportInfo[]
+    featureReports: HIDReportInfo[]
+}
+
+export function parseReportDescriptor(descriptor: Buffer | Uint8Array | number[]): HIDCollectionInfo[]
 
 export function setDriverType(type: 'hidraw' | 'libusb'): void
 
