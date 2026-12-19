@@ -11,6 +11,7 @@
 #include <hidapi.h>
 
 #define READ_BUFF_MAXSIZE 2048
+#define FEATURE_REPORT_MAXSIZE 65535
 
 std::wstring u16_to_wide(const std::u16string &in);
 std::u16string wide_to_u16(const std::wstring &in);
@@ -36,6 +37,12 @@ std::string appendLastHidReadError(hid_device *hid, std::string message);
  * Returns a non-empty string upon failure
  */
 std::string copyArrayOrBufferIntoVector(const Napi::Value &val, std::vector<unsigned char> &message);
+
+/**
+ * Validate the length argument of getFeatureReport.
+ * Returns a non-empty string upon failure
+ */
+std::string parseFeatureReportLength(const Napi::Value &val, int *length);
 
 /**
  * Application-wide shared state.

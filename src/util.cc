@@ -171,7 +171,7 @@ std::string copyArrayOrBufferIntoVector(const Napi::Value &val, std::vector<unsi
     if (val.IsBuffer())
     {
         Napi::Buffer<unsigned char> buffer = val.As<Napi::Buffer<unsigned char>>();
-        uint32_t len = buffer.Length();
+        size_t len = buffer.Length();
         unsigned char *data = buffer.Data();
         message.assign(data, data + len);
 
@@ -199,6 +199,18 @@ std::string copyArrayOrBufferIntoVector(const Napi::Value &val, std::vector<unsi
     {
         return "unexpected data to send, expecting an array or buffer";
     }
+}
+
+std::string parseFeatureReportLength(const Napi::Value &val, int *length)
+{
+    int64_t value = val.As<Napi::Number>().Int64Value();
+    if (value <= 0 || value > FEATURE_REPORT_MAXSIZE)
+    {
+        return "Length parameter must be between 1 and " + std::to_string(FEATURE_REPORT_MAXSIZE) + " in getFeatureReport";
+    }
+
+    *length = (int)value;
+    return "";
 }
 
 DeviceContext::~DeviceContext()
