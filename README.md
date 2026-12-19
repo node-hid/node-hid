@@ -104,7 +104,7 @@ that talk to specific devices in some way. Some interesting ones:
 - [`test-bigredbutton.js`](./src/test-bigredbutton.js) - Read Dreamcheeky Big Red Button
 - [`test-teensyrawhid.js`](./src/test-teensyrawhid.js) - Read/write Teensy running RawHID "Basic" Arduino sketch
 
-To try them out, run them with `node src/showdevices.js` from within the node-hid directory.
+To try them out, run them with `node src/show-devices.js` from within the node-hid directory.
 
 ---
 
