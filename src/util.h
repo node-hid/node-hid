@@ -5,6 +5,7 @@
 #include <napi.h>
 
 #include <queue>
+#include <mutex>
 #include <vector>
 #include <memory>
 
@@ -141,6 +142,8 @@ public:
     hid_device *hid;
 
     bool is_closed = false;
+
+    std::timed_mutex readLock;
 
 private:
     // Hold a reference to the ApplicationContext,

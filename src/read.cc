@@ -3,6 +3,7 @@
 struct ReadCallbackContext;
 
 #include <memory>
+#include <chrono>
 
 struct ReadCallbackProps
 {
@@ -30,8 +31,10 @@ struct ReadCallbackContext
     TSFN read_callback;
 };
 
-void ReadCallback(Napi::Env env, Napi::Function callback, Context *context, DataType *data)
+void ReadCallback(Napi::Env env, Napi::Function callback, Context *context, DataType *rawData)
 {
+    std::unique_ptr<DataType> data(rawData);
+
     if (env != nullptr && callback != nullptr) //&& context != nullptr)
     {
         if (data == nullptr || data->len < 0)
@@ -49,8 +52,6 @@ void ReadCallback(Napi::Env env, Napi::Function callback, Context *context, Data
             callback.Call({env.Null(), buffer});
         }
     }
-
-    delete data;
 };
 
 bool ReadThreadState::is_running()
@@ -108,6 +109,8 @@ std::shared_ptr<ReadThreadState> start_read_helper(Napi::Env env, std::shared_pt
         1,                                        // Only one thread will use this initially
         context,                                  // Context
         [](Napi::Env, void *, Context *context) { // Finalizer used to clean threads up
+            context->state->abort = true;
+
             if (context->read_thread.joinable())
             {
                 // Ensure the thread has terminated
@@ -124,6 +127,11 @@ std::shared_ptr<ReadThreadState> start_read_helper(Napi::Env env, std::shared_pt
                               int len = 0;
                               auto buf = std::unique_ptr<unsigned char[]>(new unsigned char[READ_BUFF_MAXSIZE]);
                               bool tsfn_usable = true;
+
+                              std::unique_lock<std::timed_mutex> readLock(context->_hidHandle->readLock, std::defer_lock);
+                              while (!context->state->abort && !readLock.try_lock_for(std::chrono::milliseconds(mswait)))
+                              {
+                              }
 
                               while (!context->state->abort)
                               {
@@ -164,6 +172,9 @@ std::shared_ptr<ReadThreadState> start_read_helper(Napi::Env env, std::shared_pt
                                     }
                                 }
                               }
+
+                              if (readLock.owns_lock())
+                                  readLock.unlock();
 
                               // Mark the state and used hidHandle as released
                               context->state->release();

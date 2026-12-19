@@ -406,6 +406,8 @@ public:
   {
     if (context->hid)
     {
+      std::unique_lock<std::timed_mutex> readLock(context->readLock);
+
       buffer = new unsigned char[READ_BUFF_MAXSIZE];
       // This is wordy, but necessary to get the correct non-blocking behaviour
       if (_timeout == -1)

@@ -289,6 +289,12 @@ Napi::Value HID::readSync(const Napi::CallbackInfo &info)
     return env.Null();
   }
 
+  if (_readRunning)
+  {
+    Napi::TypeError::New(env, "Cannot use readSync while read is running").ThrowAsJavaScriptException();
+    return env.Null();
+  }
+
   unsigned char buff_read[READ_BUFF_MAXSIZE];
   int returnedLength = hid_read(_hidHandle, buff_read, sizeof buff_read);
   if (returnedLength == -1)
@@ -318,6 +324,12 @@ Napi::Value HID::readTimeout(const Napi::CallbackInfo &info)
   if (!_hidHandle)
   {
     Napi::TypeError::New(env, "Cannot access closed device").ThrowAsJavaScriptException();
+    return env.Null();
+  }
+
+  if (_readRunning)
+  {
+    Napi::TypeError::New(env, "Cannot use readTimeout while read is running").ThrowAsJavaScriptException();
     return env.Null();
   }
 
