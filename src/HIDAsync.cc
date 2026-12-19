@@ -476,15 +476,19 @@ Napi::Value HIDAsync::read(const Napi::CallbackInfo &info)
   return (new ReadOnceWorker(env, _hidHandle, timeout))->QueueAndRun();
 }
 
-class GetFeatureReportWorker : public PromiseAsyncWorker<std::shared_ptr<DeviceContext>>
+class GetReportWorker : public PromiseAsyncWorker<std::shared_ptr<DeviceContext>>
 {
 public:
-  GetFeatureReportWorker(
+  GetReportWorker(
       Napi::Env &env,
       std::shared_ptr<DeviceContext> hid,
+      GetReportFn fn,
+      std::string errorMessage,
       uint8_t reportId,
       int bufSize)
       : PromiseAsyncWorker(env, hid),
+        fn(fn),
+        errorMessage(std::move(errorMessage)),
         buffer(bufSize)
   {
     buffer[0] = reportId;
@@ -495,14 +499,10 @@ public:
   {
     if (context->hid)
     {
-      returnedLength = hid_get_feature_report(context->hid, buffer.data(), buffer.size());
+      returnedLength = getReport(context->hid, fn, buffer);
       if (returnedLength < 0)
       {
-        SetError(appendLastHidError(context->hid, "could not get feature report from device"));
-      }
-      else if ((size_t)returnedLength > buffer.size())
-      {
-        returnedLength = (int)buffer.size();
+        SetError(appendLastHidError(context->hid, errorMessage));
       }
     }
     else
@@ -517,11 +517,13 @@ public:
   }
 
 private:
+  GetReportFn fn;
+  std::string errorMessage;
   std::vector<unsigned char> buffer;
   int returnedLength = 0;
 };
 
-Napi::Value HIDAsync::getFeatureReport(const Napi::CallbackInfo &info)
+Napi::Value HIDAsync::getReport(const Napi::CallbackInfo &info, GetReportFn fn, const std::string &method, const std::string &errorMessage)
 {
   Napi::Env env = info.Env();
 
@@ -531,91 +533,26 @@ Napi::Value HIDAsync::getFeatureReport(const Napi::CallbackInfo &info)
     return env.Null();
   }
 
-  if (info.Length() != 2 || !info[0].IsNumber() || !info[1].IsNumber())
-  {
-    Napi::TypeError::New(env, "need report ID and length parameters in getFeatureReport").ThrowAsJavaScriptException();
-    return env.Null();
-  }
-
-  const uint8_t reportId = info[0].As<Napi::Number>().Uint32Value();
+  uint8_t reportId = 0;
   int bufSize = 0;
-  std::string lengthError = parseFeatureReportLength(info[1], &bufSize);
-  if (!lengthError.empty())
-  {
-    Napi::TypeError::New(env, lengthError).ThrowAsJavaScriptException();
-    return env.Null();
-  }
-
-  return (new GetFeatureReportWorker(env, _hidHandle, reportId, bufSize))->QueueAndRun();
-}
-
-class GetInputReportWorker : public PromiseAsyncWorker<std::shared_ptr<DeviceContext>>
-{
-public:
-  GetInputReportWorker(
-      Napi::Env &env,
-      std::shared_ptr<DeviceContext> hid,
-      uint8_t reportId,
-      size_t bufSize)
-      : PromiseAsyncWorker(env, hid),
-        reportId(reportId),
-        bufferLength(bufSize) {}
-
-  // This code will be executed on the worker thread. Note: Napi types cannot be used
-  void Execute() override
-  {
-    if (context->hid)
-    {
-      buffer.resize(bufferLength);
-      buffer[0] = reportId;
-      returnedLength = hid_get_input_report(context->hid, buffer.data(), buffer.size());
-      if (returnedLength < 0)
-      {
-        SetError(appendLastHidError(context->hid, "could not get input report from device"));
-      }
-      else if (static_cast<size_t>(returnedLength) > buffer.size())
-      {
-        SetError("invalid input report length returned by device");
-      }
-    }
-    else
-    {
-      SetError("device has been closed");
-    }
-  }
-
-  Napi::Value GetPromiseResult(const Napi::Env &env) override
-  {
-    return Napi::Buffer<unsigned char>::Copy(env, buffer.data(), returnedLength);
-  }
-
-private:
-  uint8_t reportId;
-  size_t bufferLength;
-  int returnedLength = 0;
-  std::vector<unsigned char> buffer;
-};
-
-Napi::Value HIDAsync::getInputReport(const Napi::CallbackInfo &info)
-{
-  Napi::Env env = info.Env();
-
-  if (!_hidHandle || _hidHandle->is_closed)
-  {
-    Napi::TypeError::New(env, "device has been closed").ThrowAsJavaScriptException();
-    return env.Null();
-  }
-
-  uint8_t reportId;
-  size_t bufSize;
-  std::string parameterError = parseInputReportParameters(info, reportId, bufSize);
-  if (parameterError != "")
+  std::string parameterError = parseGetReportParameters(info, method, &reportId, &bufSize);
+  if (!parameterError.empty())
   {
     Napi::TypeError::New(env, parameterError).ThrowAsJavaScriptException();
     return env.Null();
   }
 
-  return (new GetInputReportWorker(env, _hidHandle, reportId, bufSize))->QueueAndRun();
+  return (new GetReportWorker(env, _hidHandle, fn, errorMessage, reportId, bufSize))->QueueAndRun();
+}
+
+Napi::Value HIDAsync::getFeatureReport(const Napi::CallbackInfo &info)
+{
+  return getReport(info, hid_get_feature_report, "getFeatureReport", "could not get feature report from device");
+}
+
+Napi::Value HIDAsync::getInputReport(const Napi::CallbackInfo &info)
+{
+  return getReport(info, hid_get_input_report, "getInputReport", "could not get input report from device");
 }
 
 class SendFeatureReportWorker : public PromiseAsyncWorker<std::shared_ptr<DeviceContext>>

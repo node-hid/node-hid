@@ -22,7 +22,6 @@
 
 #include <sstream>
 #include <vector>
-#include <new>
 
 #include "devices.h"
 #include "util.h"
@@ -351,61 +350,14 @@ Napi::Value HID::readTimeout(const Napi::CallbackInfo &info)
   return retval;
 }
 
-Napi::Value HID::getFeatureReport(const Napi::CallbackInfo &info)
+Napi::Value HID::getReport(const Napi::CallbackInfo &info, GetReportFn fn, const std::string &method, const std::string &errorMessage)
 {
   Napi::Env env = info.Env();
 
-  if (info.Length() != 2 || !info[0].IsNumber() || !info[1].IsNumber())
-  {
-    Napi::TypeError::New(env, "need report ID and length parameters in getFeatureReport").ThrowAsJavaScriptException();
-    return env.Null();
-  }
-
-  if (!_hidHandle)
-  {
-    Napi::TypeError::New(env, "Cannot access closed device").ThrowAsJavaScriptException();
-    return env.Null();
-  }
-
-  const uint8_t reportId = info[0].As<Napi::Number>().Uint32Value();
+  uint8_t reportId = 0;
   int bufSize = 0;
-  std::string lengthError = parseFeatureReportLength(info[1], &bufSize);
-  if (!lengthError.empty())
-  {
-    Napi::TypeError::New(env, lengthError).ThrowAsJavaScriptException();
-    return env.Null();
-  }
-
-  std::vector<unsigned char> buf(bufSize);
-  buf[0] = reportId;
-
-  int returnedLength = hid_get_feature_report(_hidHandle, buf.data(), bufSize);
-  if (returnedLength == -1)
-  {
-    Napi::TypeError::New(env, appendLastHidError(_hidHandle, "could not get feature report from device")).ThrowAsJavaScriptException();
-    return env.Null();
-  }
-  if (returnedLength > bufSize)
-  {
-    returnedLength = bufSize;
-  }
-
-  Napi::Array retval = Napi::Array::New(env, returnedLength);
-  for (int i = 0; i < returnedLength; i++)
-  {
-    retval.Set(i, Napi::Number::New(env, buf[i]));
-  }
-  return retval;
-}
-
-Napi::Value HID::getInputReport(const Napi::CallbackInfo &info)
-{
-  Napi::Env env = info.Env();
-
-  uint8_t reportId;
-  size_t bufSize;
-  std::string parameterError = parseInputReportParameters(info, reportId, bufSize);
-  if (parameterError != "")
+  std::string parameterError = parseGetReportParameters(info, method, &reportId, &bufSize);
+  if (!parameterError.empty())
   {
     Napi::TypeError::New(env, parameterError).ThrowAsJavaScriptException();
     return env.Null();
@@ -417,27 +369,13 @@ Napi::Value HID::getInputReport(const Napi::CallbackInfo &info)
     return env.Null();
   }
 
-  std::vector<unsigned char> buf;
-  try
-  {
-    buf.resize(bufSize);
-  }
-  catch (const std::bad_alloc &)
-  {
-    Napi::Error::New(env, "could not allocate input report buffer").ThrowAsJavaScriptException();
-    return env.Null();
-  }
+  std::vector<unsigned char> buf(bufSize);
   buf[0] = reportId;
 
-  int returnedLength = hid_get_input_report(_hidHandle, buf.data(), buf.size());
+  int returnedLength = ::getReport(_hidHandle, fn, buf);
   if (returnedLength < 0)
   {
-    Napi::TypeError::New(env, appendLastHidError(_hidHandle, "could not get input report from device")).ThrowAsJavaScriptException();
-    return env.Null();
-  }
-  if (static_cast<size_t>(returnedLength) > buf.size())
-  {
-    Napi::TypeError::New(env, "invalid input report length returned by device").ThrowAsJavaScriptException();
+    Napi::TypeError::New(env, appendLastHidError(_hidHandle, errorMessage)).ThrowAsJavaScriptException();
     return env.Null();
   }
 
@@ -447,6 +385,16 @@ Napi::Value HID::getInputReport(const Napi::CallbackInfo &info)
     retval.Set(i, Napi::Number::New(env, buf[i]));
   }
   return retval;
+}
+
+Napi::Value HID::getFeatureReport(const Napi::CallbackInfo &info)
+{
+  return getReport(info, hid_get_feature_report, "getFeatureReport", "could not get feature report from device");
+}
+
+Napi::Value HID::getInputReport(const Napi::CallbackInfo &info)
+{
+  return getReport(info, hid_get_input_report, "getInputReport", "could not get input report from device");
 }
 
 Napi::Value HID::sendFeatureReport(const Napi::CallbackInfo &info)

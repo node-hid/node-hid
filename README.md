@@ -484,13 +484,13 @@ Notes:
 
 ### `device.getFeatureReport(report_id, report_length)`
 
-- `report_id` - HID feature report id to get
-- `report_length` - length of report
+- `report_id` - HID feature report id to get, an integer from 0 to 255
+- `report_length` - length of report, an integer from 1 to 65535 (16383 on Linux hidraw), including the Report ID byte
 
 ### `device.getInputReport(report_id, report_length)`
 
 - `report_id` - integer from 0 to 255; use 0 for devices without numbered reports
-- `report_length` - integer from 1 to 65535, including the Report ID byte; backend/device limits may be smaller
+- `report_length` - integer from 1 to 65535 (16383 on Linux hidraw), including the Report ID byte; device limits may be smaller
 - Returns a `Promise<Buffer>` containing only the bytes returned by HIDAPI, including the Report ID. Errors reject the Promise.
 - Requests an INPUT report using HIDAPI's `hid_get_input_report()`. See [Requesting input reports](#requesting-input-reports) for device and backend requirements.
 
@@ -576,13 +576,13 @@ Notes:
 
 ### `device.getFeatureReport(report_id, report_length)`
 
-- `report_id` - HID feature report id to get
-- `report_length` - length of report
+- `report_id` - HID feature report id to get, an integer from 0 to 255
+- `report_length` - length of report, an integer from 1 to 65535 (16383 on Linux hidraw), including the Report ID byte
 
 ### `device.getInputReport(report_id, report_length)`
 
 - `report_id` - integer from 0 to 255; use 0 for devices without numbered reports
-- `report_length` - integer from 1 to 65535, including the Report ID byte; backend/device limits may be smaller
+- `report_length` - integer from 1 to 65535 (16383 on Linux hidraw), including the Report ID byte; device limits may be smaller
 - Returns a `number[]` containing only the bytes returned by HIDAPI, including the Report ID. Errors throw an exception.
 - Requests an INPUT report synchronously using HIDAPI's `hid_get_input_report()`. See [Requesting input reports](#requesting-input-reports) for device and backend requirements.
 
@@ -600,7 +600,8 @@ Notes:
 `getInputReport()` exposes HIDAPI's `hid_get_input_report()`, issuing GET_REPORT
 over the control endpoint for USB HID devices. Firmware must support INPUT
 GET_REPORT requests. This does not consume Interrupt IN data from `read()` or
-`data` events. The 65535-byte limit bounds allocations to USB's 16-bit transfer size.
+`data` events. The length limit is USB's 16-bit transfer size, or 16383 bytes on Linux
+hidraw, which is the largest report its ioctls can transfer.
 
 The bundled Windows, macOS, Linux hidraw and libusb backends implement this
 operation. Linux hidraw requires kernel 5.11+ for `HIDIOCGINPUT`. Unsupported

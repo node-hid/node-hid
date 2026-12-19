@@ -44,7 +44,8 @@
                             'libraries': ['-lusb-1.0']
                         }],
                         [ 'driver=="hidraw"', {
-                            'libraries': ['-ludev','-lusb-1.0']
+                            'libraries': ['-ludev','-lusb-1.0'],
+                            'defines': ['NODE_HID_HIDRAW']
                         }]
                     ],
                 }], # OS==linux
@@ -146,6 +147,7 @@
                     'defines': [
                         '_LARGEFILE_SOURCE',
                         '_FILE_OFFSET_BITS=64',
+                        'NODE_HID_HIDRAW',
                     ],
                     'libraries': [
                         '-ludev',

@@ -202,41 +202,38 @@ std::string copyArrayOrBufferIntoVector(const Napi::Value &val, std::vector<unsi
     }
 }
 
-std::string parseInputReportParameters(const Napi::CallbackInfo &info, uint8_t &reportId, size_t &bufSize)
+std::string parseGetReportParameters(const Napi::CallbackInfo &info, const std::string &method, uint8_t *reportId, int *length)
 {
     if (info.Length() != 2 || !info[0].IsNumber() || !info[1].IsNumber())
     {
-        return "need report ID and length parameters in getInputReport";
+        return "need report ID and length parameters in " + method;
     }
 
     const double id = info[0].As<Napi::Number>().DoubleValue();
-    const double length = info[1].As<Napi::Number>().DoubleValue();
     if (!std::isfinite(id) || std::floor(id) != id || id < 0 || id > 255)
     {
-        return "Report ID must be an integer between 0 and 255 in getInputReport";
+        return "Report ID must be an integer between 0 and 255 in " + method;
     }
 
-    // USB control transfers have a 16-bit length. Bound allocations before converting.
-    if (!std::isfinite(length) || std::floor(length) != length || length < 1 || length > 65535)
+    const double value = info[1].As<Napi::Number>().DoubleValue();
+    if (!std::isfinite(value) || std::floor(value) != value || value < 1 || value > GET_REPORT_MAXSIZE)
     {
-        return "Length must be an integer between 1 and 65535 in getInputReport";
+        return "Length parameter must be an integer between 1 and " + std::to_string(GET_REPORT_MAXSIZE) + " in " + method;
     }
 
-    reportId = static_cast<uint8_t>(id);
-    bufSize = static_cast<size_t>(length);
+    *reportId = (uint8_t)id;
+    *length = (int)value;
     return "";
 }
 
-std::string parseFeatureReportLength(const Napi::Value &val, int *length)
+int getReport(hid_device *hid, GetReportFn fn, std::vector<unsigned char> &buffer)
 {
-    int64_t value = val.As<Napi::Number>().Int64Value();
-    if (value <= 0 || value > FEATURE_REPORT_MAXSIZE)
+    int returnedLength = fn(hid, buffer.data(), buffer.size());
+    if (returnedLength > (int)buffer.size())
     {
-        return "Length parameter must be between 1 and " + std::to_string(FEATURE_REPORT_MAXSIZE) + " in getFeatureReport";
+        returnedLength = (int)buffer.size();
     }
-
-    *length = (int)value;
-    return "";
+    return returnedLength;
 }
 
 DeviceContext::~DeviceContext()
