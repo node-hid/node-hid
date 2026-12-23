@@ -270,6 +270,50 @@ DeviceContext::~DeviceContext()
     }
 }
 
+bool DeviceContext::beginRead(const void *reader, const std::atomic<bool> *abort)
+{
+    std::unique_lock<std::mutex> lock(interruptLock);
+    if (!hid || is_closed || (abort && *abort))
+        return false;
+
+    if (interruptPending)
+    {
+        hid_read_clear_interrupt(hid);
+        interruptPending = false;
+    }
+    activeReader = reader;
+    return true;
+}
+
+void DeviceContext::endRead(const void *reader)
+{
+    std::unique_lock<std::mutex> lock(interruptLock);
+    if (activeReader == reader)
+        activeReader = nullptr;
+}
+
+void DeviceContext::interruptRead(const void *reader)
+{
+    std::unique_lock<std::mutex> lock(interruptLock);
+    if (hid && activeReader && (!reader || activeReader == reader))
+    {
+        hid_read_interrupt(hid);
+        interruptPending = true;
+    }
+}
+
+void DeviceContext::closeHid()
+{
+    std::unique_lock<std::mutex> lock(interruptLock);
+    if (hid)
+    {
+        hid_close(hid);
+        hid = nullptr;
+    }
+    activeReader = nullptr;
+    interruptPending = false;
+}
+
 AsyncWorkerQueue::~AsyncWorkerQueue()
 {
     // Backstop; anything queued at this point can never be started

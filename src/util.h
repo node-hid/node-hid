@@ -9,6 +9,7 @@
 #include <mutex>
 #include <vector>
 #include <memory>
+#include <atomic>
 
 #include <hidapi.h>
 
@@ -17,6 +18,7 @@
 #endif
 
 #define READ_BUFF_MAXSIZE 2048
+#define READ_LOOP_TIMEOUT_MS 1000
 #ifdef NODE_HID_HIDRAW
 #define GET_REPORT_MAXSIZE 16383
 #else
@@ -177,11 +179,20 @@ public:
 
     hid_device *hid;
 
-    bool is_closed = false;
+    std::atomic<bool> is_closed = {false};
 
     std::timed_mutex readLock;
 
+    bool beginRead(const void *reader, const std::atomic<bool> *abort);
+    void endRead(const void *reader);
+    void interruptRead(const void *reader);
+    void closeHid();
+
 private:
+    std::mutex interruptLock;
+    const void *activeReader = nullptr;
+    bool interruptPending = false;
+
     // Hold a reference to the ApplicationContext,
     std::shared_ptr<ApplicationContext> appCtx;
 };

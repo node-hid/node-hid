@@ -173,6 +173,15 @@ void HID::closeHandle()
   }
 }
 
+void HID::clearReadInterrupt()
+{
+  if (_readInterruptPending && _hidHandle)
+  {
+    hid_read_clear_interrupt(_hidHandle);
+    _readInterruptPending = false;
+  }
+}
+
 class ReadWorker : public Napi::AsyncWorker
 {
 public:
@@ -192,10 +201,9 @@ public:
     // _readRunning was already set by HID::read on the main thread, which
     // guarantees close() refuses while this worker is pending or running
 
-    int mswait = 50;
     while (len == 0 && !_hid->_readInterrupt && _hid->_hidHandle != nullptr)
     {
-      len = hid_read_timeout(_hid->_hidHandle, buf, READ_BUFF_MAXSIZE, mswait);
+      len = hid_read_timeout(_hid->_hidHandle, buf, READ_BUFF_MAXSIZE, READ_LOOP_TIMEOUT_MS);
     }
     if (len <= 0)
     {
@@ -257,6 +265,7 @@ Napi::Value HID::read(const Napi::CallbackInfo &info)
   }
 
   this->_readInterrupt = false;
+  clearReadInterrupt();
 
   auto callback = info[0].As<Napi::Function>();
   auto job = new ReadWorker(this, callback);
@@ -270,6 +279,12 @@ Napi::Value HID::readInterrupt(const Napi::CallbackInfo &info)
   Napi::Env env = info.Env();
 
   this->_readInterrupt = true;
+
+  if (_readRunning && _hidHandle)
+  {
+    hid_read_interrupt(_hidHandle);
+    _readInterruptPending = true;
+  }
 
   return env.Null();
 }
@@ -295,6 +310,8 @@ Napi::Value HID::readSync(const Napi::CallbackInfo &info)
     Napi::TypeError::New(env, "Cannot use readSync while read is running").ThrowAsJavaScriptException();
     return env.Null();
   }
+
+  clearReadInterrupt();
 
   unsigned char buff_read[READ_BUFF_MAXSIZE];
   int returnedLength = hid_read(_hidHandle, buff_read, sizeof buff_read);
@@ -333,6 +350,8 @@ Napi::Value HID::readTimeout(const Napi::CallbackInfo &info)
     Napi::TypeError::New(env, "Cannot use readTimeout while read is running").ThrowAsJavaScriptException();
     return env.Null();
   }
+
+  clearReadInterrupt();
 
   const int timeout = info[0].As<Napi::Number>().Uint32Value();
   unsigned char buff_read[READ_BUFF_MAXSIZE];

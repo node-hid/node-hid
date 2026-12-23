@@ -81,11 +81,7 @@ public:
       read_state = nullptr;
     }
 
-    if (context->hid)
-    {
-      hid_close(context->hid);
-      context->hid = nullptr;
-    }
+    context->closeHid();
   }
 
   Napi::Value GetPromiseResult(const Napi::Env &env) override
@@ -102,6 +98,8 @@ void HIDAsync::closeHandle()
   if (read_state)
   {
     read_state->abort = true;
+    if (_hidHandle)
+      _hidHandle->interruptRead(read_state.get());
     read_state = nullptr;
   }
 
@@ -375,6 +373,9 @@ Napi::Value HIDAsync::readStop(const Napi::CallbackInfo &info)
     return env.Null();
   }
 
+  read_state->abort = true;
+  _hidHandle->interruptRead(read_state.get());
+
   auto result = (new ReadStopWorker(env, _hidHandle, std::move(read_state)))->QueueAndRun();
 
   // Ownership of read_state is transferred to ReadStopWorker
@@ -405,29 +406,29 @@ public:
   // This code will be executed on the worker thread. Note: Napi types cannot be used
   void Execute() override
   {
-    if (context->hid)
+    std::unique_lock<std::timed_mutex> readLock(context->readLock);
+    if (!context->beginRead(this, nullptr))
     {
-      std::unique_lock<std::timed_mutex> readLock(context->readLock);
+      SetError("device has been closed");
+      return;
+    }
 
-      buffer = new unsigned char[READ_BUFF_MAXSIZE];
-      // This is wordy, but necessary to get the correct non-blocking behaviour
-      if (_timeout == -1)
-      {
-        returnedLength = hid_read(context->hid, buffer, READ_BUFF_MAXSIZE);
-      }
-      else
-      {
-        returnedLength = hid_read_timeout(context->hid, buffer, READ_BUFF_MAXSIZE, _timeout);
-      }
-
-      if (returnedLength < 0)
-      {
-        SetError(appendLastHidReadError(context->hid, "could not read data from device"));
-      }
+    buffer = new unsigned char[READ_BUFF_MAXSIZE];
+    // This is wordy, but necessary to get the correct non-blocking behaviour
+    if (_timeout == -1)
+    {
+      returnedLength = hid_read(context->hid, buffer, READ_BUFF_MAXSIZE);
     }
     else
     {
-      SetError("device has been closed");
+      returnedLength = hid_read_timeout(context->hid, buffer, READ_BUFF_MAXSIZE, _timeout);
+    }
+
+    context->endRead(this);
+
+    if (returnedLength < 0)
+    {
+      SetError(context->is_closed ? "device has been closed" : appendLastHidReadError(context->hid, "could not read data from device"));
     }
   }
 
@@ -634,6 +635,10 @@ Napi::Value HIDAsync::close(const Napi::CallbackInfo &info)
 
   // Mark it as closed, to stop new jobs being pushed to the queue
   _hidHandle->is_closed = true;
+
+  if (read_state)
+    read_state->abort = true;
+  _hidHandle->interruptRead(nullptr);
 
   auto result = (new CloseWorker(env, std::move(_hidHandle), std::move(read_state)))->QueueAndRun();
 

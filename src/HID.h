@@ -18,6 +18,9 @@ public:
     std::atomic<bool> _readInterrupt = {false};
 
 private:
+    bool _readInterruptPending = false;
+    void clearReadInterrupt();
+
     static Napi::Value devices(const Napi::CallbackInfo &info);
 
     Napi::Value close(const Napi::CallbackInfo &info);

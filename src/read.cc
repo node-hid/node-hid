@@ -110,6 +110,7 @@ std::shared_ptr<ReadThreadState> start_read_helper(Napi::Env env, std::shared_pt
         context,                                  // Context
         [](Napi::Env, void *, Context *context) { // Finalizer used to clean threads up
             context->state->abort = true;
+            context->_hidHandle->interruptRead(context->state.get());
 
             if (context->read_thread.joinable())
             {
@@ -133,9 +134,11 @@ std::shared_ptr<ReadThreadState> start_read_helper(Napi::Env env, std::shared_pt
                               {
                               }
 
-                              while (!context->state->abort)
+                              bool reading = readLock.owns_lock() && context->_hidHandle->beginRead(context->state.get(), &context->state->abort);
+
+                              while (reading && !context->state->abort)
                               {
-                                len = hid_read_timeout(context->_hidHandle->hid, buf.get(), READ_BUFF_MAXSIZE, mswait);
+                                len = hid_read_timeout(context->_hidHandle->hid, buf.get(), READ_BUFF_MAXSIZE, READ_LOOP_TIMEOUT_MS);
                                 if (context->state->abort)
                                     break;
 
@@ -172,6 +175,9 @@ std::shared_ptr<ReadThreadState> start_read_helper(Napi::Env env, std::shared_pt
                                     }
                                 }
                               }
+
+                              if (reading)
+                                  context->_hidHandle->endRead(context->state.get());
 
                               if (readLock.owns_lock())
                                   readLock.unlock();
